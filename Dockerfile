@@ -23,8 +23,10 @@ RUN test -n "$NOETHYS_VERSION" && \
     curl -fsSL "https://github.com/Noethys/Noethysweb/archive/refs/tags/${NOETHYS_VERSION}.tar.gz" \
     | tar xz --strip-components=1
 
+COPY requirements.txt /tmp/requirements-local.txt
 # Django 4.2 : django-cryptography ne fonctionne pas avec Django 5
-RUN pip install --no-cache-dir "Django>=4.2.8,<5.0" -r requirements.txt \
+RUN pip install --no-cache-dir "Django>=4.2.8,<5.0" \
+    -r requirements.txt -r /tmp/requirements-local.txt \
     gunicorn psycopg2-binary six
 
 RUN cat <<'CONF' > /etc/supervisor/conf.d/supervisord.conf
