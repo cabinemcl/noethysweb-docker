@@ -1,12 +1,13 @@
 name: Build Noethysweb
-
 on:
-  push:
-    branches:
-      - main
   schedule:
     - cron: "0 5 * * *"
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Forcer le rebuild même si le tag existe"
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -14,30 +15,39 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Vérifier le Dockerfile
-        run: |
-          echo "Branche : $GITHUB_REF"
-          echo "Commit : $(git rev-parse HEAD)"
-          echo "Dockerfile utilisé :"
-          cat Dockerfile
-          echo "Fichiers présents :"
-          ls -la
-          echo "Contenu de .dockerignore :"
-          cat .dockerignore 2>/dev/null || echo "Pas de .dockerignore"
-
       - name: Version amont
         id: v
         run: |
           V=$(curl -fsSL https://raw.githubusercontent.com/Noethys/Noethysweb/master/noethysweb/versions.txt | head -1 | sed -E 's/^[^0-9]*([0-9]+(\.[0-9]+)*).*/\1/')
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          if curl -fsS "https://hub.docker.com/v2/repositories/cabinemcl/noethysweb/tags/$V" > /dev/null; then
+          if [ "${{ inputs.force }}" != "true" ] && curl -fsS "https://hub.docker.com/v2/repositories/cabinemcl/noethysweb/tags/$V" > /dev/null; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
+          echo "Version amont : $V" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: docker/setup-buildx-action@v3
         if: steps.v.outputs.exists == 'false'
+
+      - name: Build de test (sans publier)
+        if: steps.v.outputs.exists == 'false'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          push: false
+          build-args: NOETHYS_VERSION=${{ steps.v.outputs.version }}
+          tags: noethys-test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Tester l'image
+        if: steps.v.outputs.exists == 'false'
+        run: |
+          docker run --rm --entrypoint python noethys-test -c "import django; django.setup(); import upload_form, gnupg, dbbackup, django_crontab; print('dépendances OK')"
+          docker run --rm --entrypoint python noethys-test -c "import django; django.setup(); from django.core.handlers.wsgi import WSGIHandler; WSGIHandler(); print('middlewares OK')"
+          docker run --rm --entrypoint which noethys-test gpg
 
       - uses: docker/login-action@v3
         if: steps.v.outputs.exists == 'false'
@@ -45,8 +55,9 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - uses: docker/build-push-action@v6
+      - name: Publier
         if: steps.v.outputs.exists == 'false'
+        uses: docker/build-push-action@v6
         with:
           context: .
           push: true
@@ -54,3 +65,4 @@ jobs:
           tags: |
             cabinemcl/noethysweb:${{ steps.v.outputs.version }}
             cabinemcl/noethysweb:latest
+          cache-from: type=gha
