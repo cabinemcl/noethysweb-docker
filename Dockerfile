@@ -17,8 +17,6 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 WORKDIR /usr/src/app
 
-COPY ./requirements.txt .
-
 # Télécharge Noethysweb à la version demandée (remplace COPY . .)
 ARG NOETHYS_VERSION
 RUN test -n "$NOETHYS_VERSION" && \
