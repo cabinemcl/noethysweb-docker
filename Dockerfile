@@ -62,8 +62,6 @@ stderr_logfile=/dev/fd/2
 stderr_logfile_maxbytes=0
 CONF
 
-COPY . .
-
 WORKDIR /usr/src/app/noethysweb
 
 COPY docker/settings_production.py ./noethysweb/settings_production.py
