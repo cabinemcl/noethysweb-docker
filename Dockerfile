@@ -23,7 +23,6 @@ RUN test -n "$NOETHYS_VERSION" && \
     curl -fsSL "https://github.com/Noethys/Noethysweb/archive/refs/tags/${NOETHYS_VERSION}.tar.gz" \
     | tar xz --strip-components=1
 
-COPY requirements.txt /tmp/requirements-local.txt
 # Django 4.2 : django-cryptography ne fonctionne pas avec Django 5
 RUN pip install --no-cache-dir "Django>=4.2.8,<5.0" \
     -r requirements.txt -r /tmp/requirements-local.txt \
@@ -70,6 +69,8 @@ COPY docker/settings_production.py ./noethysweb/settings_production.py
 COPY docker/settings_docker.py ./noethysweb/settings_docker.py
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker/entrypoint.sh /entrypoint.sh
+COPY requirements.txt /tmp/requirements-local.txt
+COPY docker/setup_initial.py ./noethysweb/setup_initial.py
 RUN sed -i 's/\r$//' /entrypoint.sh ./manage.py && chmod +x ./manage.py /entrypoint.sh
 
 VOLUME ["/usr/src/app/noethysweb/media"]
