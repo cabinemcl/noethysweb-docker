@@ -15,8 +15,9 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends postgresql-client-16 && \
     rm -f /etc/nginx/sites-enabled/default && \
     rm -rf /var/lib/apt/lists/*
-
 WORKDIR /usr/src/app
+
+COPY ./requirements.txt .
 
 # Télécharge Noethysweb à la version demandée (remplace COPY . .)
 ARG NOETHYS_VERSION
@@ -29,8 +30,41 @@ RUN pip install --no-cache-dir "Django>=4.2.8,<5.0" -r requirements.txt \
     gunicorn psycopg2-binary six
 
 RUN cat <<'CONF' > /etc/supervisor/conf.d/supervisord.conf
-... (inchangé : ton bloc supervisord avec --limit-request-line 0)
+[supervisord]
+nodaemon=true
+logfile=/dev/null
+logfile_maxbytes=0
+
+[program:cron]
+command=/usr/sbin/cron -f
+autostart=true
+autorestart=true
+stdout_logfile=/dev/fd/1
+stdout_logfile_maxbytes=0
+stderr_logfile=/dev/fd/2
+stderr_logfile_maxbytes=0
+
+[program:app]
+command=gunicorn noethysweb.wsgi --bind 127.0.0.1:8000 --workers 3 --timeout 120 --limit-request-line 0
+directory=/usr/src/app/noethysweb
+autostart=true
+autorestart=true
+stdout_logfile=/dev/fd/1
+stdout_logfile_maxbytes=0
+stderr_logfile=/dev/fd/2
+stderr_logfile_maxbytes=0
+
+[program:nginx]
+command=nginx -g "daemon off;"
+autostart=true
+autorestart=true
+stdout_logfile=/dev/fd/1
+stdout_logfile_maxbytes=0
+stderr_logfile=/dev/fd/2
+stderr_logfile_maxbytes=0
 CONF
+
+COPY . .
 
 WORKDIR /usr/src/app/noethysweb
 
