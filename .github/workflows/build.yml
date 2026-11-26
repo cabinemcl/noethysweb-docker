@@ -1,7 +1,8 @@
 name: Build Noethysweb
+
 on:
   schedule:
-    - cron: "0 5 * * *"      # tous les jours à 5h
+    - cron: "0 5 * * *" # Tous les jours à 5h UTC
   workflow_dispatch:
 
 jobs:
@@ -10,15 +11,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Vérifier le Dockerfile
+        run: |
+          echo "Branche : $GITHUB_REF"
+          echo "Commit : $(git rev-parse HEAD)"
+          echo "Dockerfile utilisé :"
+          cat Dockerfile
+          echo "Fichiers présents :"
+          ls -la
+          echo "Contenu de .dockerignore :"
+          cat .dockerignore 2>/dev/null || echo "Pas de .dockerignore"
+
       - name: Version amont
         id: v
         run: |
           V=$(curl -fsSL https://raw.githubusercontent.com/Noethys/Noethysweb/master/noethysweb/versions.txt | head -1 | sed -E 's/^[^0-9]*([0-9]+(\.[0-9]+)*).*/\1/')
-          echo "version=$V" >> $GITHUB_OUTPUT
+          echo "version=$V" >> "$GITHUB_OUTPUT"
           if curl -fsS "https://hub.docker.com/v2/repositories/cabinemcl/noethysweb/tags/$V" > /dev/null; then
-            echo "exists=true" >> $GITHUB_OUTPUT
+            echo "exists=true" >> "$GITHUB_OUTPUT"
           else
-            echo "exists=false" >> $GITHUB_OUTPUT
+            echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: docker/setup-buildx-action@v3
