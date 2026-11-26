@@ -1,8 +1,11 @@
 name: Build Noethysweb
 
 on:
+  push:
+    branches:
+      - main
   schedule:
-    - cron: "0 5 * * *" # Tous les jours à 5h UTC
+    - cron: "0 5 * * *"
   workflow_dispatch:
 
 jobs:
